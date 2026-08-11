@@ -42,10 +42,15 @@ if getattr(sys, "frozen", False):
     APP_DIR = pathlib.Path(sys.executable).resolve().parent
 else:
     APP_DIR = pathlib.Path(__file__).resolve().parent
-# 收款码图片：优先 support/ 子目录（仓库布局），其次程序根目录（旧版打包兼容）
-def _qr_path(name):
+# 素材图片（收款码/图标/小猫）：优先 support/ 子目录（打包版统一收纳，一级目录保持干净），
+# 其次程序根目录（旧版打包兼容 / 源码开发）
+def _asset_path(name):
     p = APP_DIR / "support" / name
     return p if p.exists() else APP_DIR / name
+
+
+def _qr_path(name):
+    return _asset_path(name)
 
 
 ZFB_QR = _qr_path("支付宝收款码.png")
@@ -234,7 +239,7 @@ class App:
         用 iconbitmap(.ico)：实测 PIL ImageTk + iconphoto 在本机 Tk 8.6 不生效，
         iconbitmap(ico) 与原生 tk.PhotoImage+iconphoto 均有效；用 iconbitmap 最简单。"""
         try:
-            ico = APP_DIR / "软件图标.ico"
+            ico = _asset_path("软件图标.ico")
             if not ico.exists():
                 return
             self.root.iconbitmap(str(ico))
@@ -310,7 +315,7 @@ class App:
     def _load_banner_cat(self, banner, w, h):
         """从参考图裁剪的水墨小猫（透明背景）加载到横幅。"""
         try:
-            cat_path = APP_DIR / "素材_水墨小猫.png"
+            cat_path = _asset_path("素材_水墨小猫.png")
             if not cat_path.exists():
                 # 图片缺失时回退到手绘小猫
                 self._draw_cat(banner, w * 0.665, h - 2, 1.0)

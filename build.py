@@ -67,18 +67,14 @@ def main():
     for exe in ("ffmpeg.exe", "ffprobe.exe"):
         shutil.copy2(WIN_FFMPEG_BIN / exe, target_ff / exe)
 
-    # 4. 复制素材（收款码放 support/ 子目录，与仓库结构一致；图标 + 横幅小猫在根目录）
+    # 4. 复制素材（全部收进 support/ 子目录，一级目录保持干净；收款码在仓库 support/ 下）
     print("复制素材...")
     qr_dir = dist / "support"
     qr_dir.mkdir(exist_ok=True)
-    for f in ("支付宝收款码.png", "微信收款码.png"):
-        src = ROOT / "support" / f
+    for f in ("支付宝收款码.png", "微信收款码.png", "软件图标.png", "软件图标.ico", "素材_水墨小猫.png"):
+        src = ROOT / "support" / f if f.startswith(("支付宝", "微信")) else ROOT / f
         if src.exists():
             shutil.copy2(src, qr_dir / f)
-    for f in ("软件图标.png", "软件图标.ico", "素材_水墨小猫.png"):
-        src = ROOT / f
-        if src.exists():
-            shutil.copy2(src, dist / f)
 
     # 5. GPU 版：复制 nvidia 库（cublas + nvrtc，cuDNN 不需要）
     if mode == "gpu":

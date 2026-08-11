@@ -2,6 +2,8 @@
 
 把视频、音频批量转成文字稿（txt）或字幕（srt）。基于 faster-whisper + ffmpeg，本地离线运行，不需要联网、不需要上传任何文件。
 
+> **下载成品**：到 [Releases 页面](https://github.com/huanyuemingyou/tingmo-transcriber/releases) 下载压缩包（`tingmo-transcriber_CPU.rar` / `tingmo-transcriber_GPU.rar`），解压后双击 exe 即可使用，无需安装任何环境。
+
 ---
 
 ## 一、先看这里：你的电脑该用哪个版本？

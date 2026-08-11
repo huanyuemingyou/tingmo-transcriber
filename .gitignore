@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+venv_cu11/
+
+# 打包产物
+build/
+dist/
+*.zip
+
+# 运行配置（自动生成）
+settings.json
+启动日志.txt
+
+# 内部资料（不公开）
+参考_cli脚本.py
+设计稿截图.png
+参考图.png
+听墨-水墨风UI设计稿.html
+*.spec
+IDEA.md
+启动转文字工具.bat

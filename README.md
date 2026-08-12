@@ -142,3 +142,59 @@ PyInstaller 打包的软件常被误报。添加信任 / 允许运行即可，�
 ---
 
 *本工具基于 faster-whisper（OpenAI Whisper 加速版）与 ffmpeg 构建，仅供个人学习使用。*
+
+---
+
+## English / English Version
+
+**Tingmo Transcriber (听墨转写)** — a free, offline Windows tool that converts videos and audio files to text (**txt**) or subtitles (**srt**) in batch.
+
+Built on faster-whisper + ffmpeg. Everything runs **locally on your machine** — no upload, no internet required, no account needed.
+
+### Download
+
+Get the latest release here: [Releases](https://github.com/huanyuemingyou/tingmo-transcriber/releases)
+
+Two packages are provided. Extract the archive and double-click the `.exe` — no installation, no Python environment needed.
+
+| Your computer | Recommended package | Why |
+|---|---|---|
+| Has an NVIDIA GPU (GTX/RTX) | **GPU version** | 3~10× faster |
+| No NVIDIA GPU (AMD / Intel / no discrete GPU) | **CPU version** | smaller, works everywhere |
+| Not sure | GPU version | auto-falls back to CPU if GPU unavailable |
+
+> GPU version requirements: NVIDIA driver **531+** (released after March 2023). Older cards like GTX 1050 Ti work with int8 precision automatically.
+
+### Quick Start (3 steps)
+
+1. Pick the folder with your videos/audio → click **Scan** (or **Add Files...**)
+2. Check the files you want to convert, choose output format (`txt` or `srt`) and language (Auto / Chinese / English)
+3. Click **Start** and wait for "本次运行结束" (done) in the log
+
+The output `.txt`/`.srt` files are saved next to your videos (or in a folder you choose).
+
+### Key Features
+
+- **Batch conversion** — mp4 / mkv / mov / avi / flv / wmv / ts / webm / m4v / mp3 / wav / m4a / aac / flac / ogg
+- **Resume support** — stop or crash mid-way? Finished segments are kept; just click Start again
+- **Auto-skip** — already-converted files are skipped on rescan
+- **Traditional → Simplified Chinese** — auto-converted in output
+- **Settings memory** — folders, format, language and device are remembered
+- **Completion alert** — beep + popup when everything is done
+- **GPU / CPU switch** — choose in the UI; auto-downgrades to CPU if the GPU fails
+
+### FAQ
+
+- **Antivirus warning?** PyInstaller-built apps are often false-flagged. Allow/trust it — the app is fully local and contains no malware.
+- **Slow startup?** First launch loads the bundled model (~hundreds of MB), which is normal.
+- **GPU slower than expected / log shows CPU fallback?** Update your NVIDIA driver, or just use CPU mode.
+- **Duplicated text segments?** Re-run caused duplicates — use right-click → Reset to clear old results.
+
+### Support the Author
+
+If this tool helped you, scanning the QR codes below is appreciated — it keeps the project alive 😊
+
+![WeChat QR](support/微信收款码.png)
+![Alipay QR](support/支付宝收款码.png)
+
+*Built with faster-whisper (accelerated OpenAI Whisper) and ffmpeg. For personal/learning use only.*

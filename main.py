@@ -21,6 +21,7 @@ import json
 import os
 import pathlib
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -91,6 +92,24 @@ SPEED_GPU = 36.0   # RTX 4070 SUPER + small float16，实测 60s 音频 1.66s = 
 SPEED_CPU = 4.0    # CPU int8 small（约 4-5x 实时）
 # Windows 下禁止子进程创建控制台窗口（否则 ffmpeg/ffprobe 会闪黑框）
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if subprocess else 0
+
+
+# 段目录名安全化工具
+# ---------------------------------------------------------------
+# Windows 会静默去掉目录/文件名的【结尾空格与点】：若段目录名以空格结尾
+# （例：文件名前 12 字符恰好截在空格上「7、收藏品、艺术品风水 2018.5.19」），
+# 系统实际建出的是去掉结尾空格的目录，而程序仍按带空格的原名去读写 →
+# ffmpeg 写不出段文件、glob 也扫不到段，界面反复报「ffmpeg 未产出任何音频段」，
+# 且失败残留的空目录会让每次重试都跳过 ffmpeg 而死锁。
+_ILLEGAL_NAME_RE = re.compile(r'[\\/:*?"<>|]')
+# 结尾空白（半角/全角/不间断空格）与点：Windows 建目录时会静默剥离，必须一并清掉
+_TRAILING_JUNK_RE = re.compile(r'[\s.]+$')
+
+
+def safe_seg_tag(stem, maxlen=12):
+    """文件名片段 → 安全的段目录名后缀（替换非法字符、去结尾空白与点）。"""
+    tag = _TRAILING_JUNK_RE.sub("", _ILLEGAL_NAME_RE.sub("_", stem[:maxlen]))
+    return tag or "seg"
 
 
 def find_ffmpeg(name):
@@ -913,7 +932,7 @@ class App:
             except Exception:
                 pass
         key = hashlib.md5(str(v["path"].resolve()).encode("utf-8")).hexdigest()[:8]
-        tmpdir = pathlib.Path(tempfile.gettempdir()) / f"_seg_{key}_{v['path'].stem[:12]}"
+        tmpdir = pathlib.Path(tempfile.gettempdir()) / f"_seg_{key}_{safe_seg_tag(v['path'].stem)}"
         shutil.rmtree(tmpdir, ignore_errors=True)
         v["done"] = False
         v["failed"] = False
@@ -1389,7 +1408,7 @@ class App:
         video = v["path"]
         # 段目录用文件路径哈希命名：列表顺序变化也不影响断点续跑定位
         key = hashlib.md5(str(video.resolve()).encode("utf-8")).hexdigest()[:8]
-        tmpdir = pathlib.Path(tempfile.gettempdir()) / f"_seg_{key}_{video.stem[:12]}"
+        tmpdir = pathlib.Path(tempfile.gettempdir()) / f"_seg_{key}_{safe_seg_tag(video.stem)}"
         txt_tmp = self._txt_tmp_path(v)
         txt_final = self._out_final_path(v)
         if v.get("out_dir"):
@@ -1400,9 +1419,21 @@ class App:
         seg_suffix = video.suffix.lower() if is_audio_src else ".wav"
         t_video = time.time()
         try:
-            # 1. 分段抽音频（段目录已存在 = 上次中断的续跑，跳过 ffmpeg）
-            resume = tmpdir.exists()
-            if resume:
+            # 1. 分段抽音频（段目录尚有段文件 = 上次中断的续跑，跳过 ffmpeg）
+            def _list_segs():
+                try:
+                    return sorted(tmpdir.glob(f"seg_*{seg_suffix}"))
+                except OSError:
+                    return []
+
+            # 空壳段目录（上次切段失败留下的）：若直接当"续跑"，就会永远跳过
+            # ffmpeg、直接扫空目录 → 每次重试都失败。故一律清掉重新切段。
+            segs = _list_segs()
+            if tmpdir.exists() and not segs and not txt_tmp.exists():
+                self.put(("log", "发现上次切段失败留下的空段目录，已清理并重新切段…"))
+                shutil.rmtree(tmpdir, ignore_errors=True)
+
+            if tmpdir.exists():
                 self.put(("log", f"检测到未完成的转写记录，将从断点续跑：{video.name}"))
             else:
                 tmpdir.mkdir()
@@ -1413,10 +1444,26 @@ class App:
                     cmd += ["-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le"]
                 cmd += ["-f", "segment", "-segment_time", str(SEG_SEC),
                         "-reset_timestamps", "1", str(tmpdir / f"seg_%03d{seg_suffix}")]
-                subprocess.run(cmd, check=True, timeout=900, creationflags=NO_WINDOW)
-            segs = sorted(tmpdir.glob(f"seg_*{seg_suffix}"))
+                try:
+                    subprocess.run(cmd, check=True, timeout=900,
+                                   capture_output=True, creationflags=NO_WINDOW)
+                except subprocess.CalledProcessError as e:
+                    err = e.stderr or b""
+                    if isinstance(err, bytes):
+                        err = err.decode("utf-8", "ignore")
+                    detail = " ".join(str(err).split())[:300] or "（ffmpeg 无错误输出）"
+                    raise RuntimeError(f"音频切段失败（ffmpeg 退出码 {e.returncode}）：{detail}") from None
+                except subprocess.TimeoutExpired:
+                    raise RuntimeError("音频切段超时（超过 15 分钟）："
+                                       "可能是源文件异常或磁盘读写卡住。") from None
+                segs = _list_segs()
+
             if not segs:
-                raise RuntimeError("ffmpeg 未产出任何音频段")
+                if txt_tmp.exists():
+                    self.put(("log", "段目录为空但已有转写内容：上次已全部转完，直接收尾改名。"))
+                else:
+                    raise RuntimeError("ffmpeg 未产出任何音频段：请确认源文件能正常播放、"
+                                       "临时目录（%TEMP%）可写且磁盘未满。")
 
             self.put(("seg_total", len(segs)))
             if is_srt and txt_tmp.exists():
